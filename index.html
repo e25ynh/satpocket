@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="SatPocket">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<title>SatPocket</title>
+<style>
+:root{--bg:#0e1620;--card:#182433;--line:#2b3d52;--txt:#eef4fa;--dim:#93a7bd;--acc:#ffb547;--rx:#5fd0ff;--tx:#ff8a7a;--ok:#6fdc8c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 12px calc(76px + env(safe-area-inset-bottom))}
+h1{font-size:18px;margin:12px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+h1 small{font-size:13px;color:var(--dim);font-weight:400;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.dim{color:var(--dim);font-size:13px}.big{font:600 26px ui-monospace,Menlo,monospace}
+.rx{color:var(--rx)}.tx{color:var(--tx)}.ok{color:var(--ok)}.warn{color:var(--acc)}
+button,input,select{font:16px inherit;font-family:inherit;color:var(--txt);background:#22344a;border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-height:44px}
+input,select,textarea{width:100%}button.on{background:var(--acc);color:#1b1200;border-color:var(--acc);font-weight:600}
+textarea{background:#22344a;color:var(--txt);border:1px solid var(--line);border-radius:9px;font:12px ui-monospace,monospace;padding:8px}
+label{display:block;color:var(--dim);font-size:13px;margin:8px 0 3px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}.chips button{white-space:nowrap}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0a1119;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:6px}
+nav button{flex:1;padding:8px 2px}
+svg{display:block;width:100%;max-width:340px;margin:auto}
+section{display:none}section.show{display:block}
+</style></head><body>
+<h1>SatPocket <small id="clock"></small></h1>
+<div id="status" class="dim" role="status"></div>
+
+<section id="passes"><div id="passList"></div></section>
+
+<section id="track">
+ <div class="chips" id="chips"></div>
+ <div class="card"><svg id="sky" viewBox="-115 -115 230 230" role="img" aria-label="แผนภาพท้องฟ้า"></svg>
+  <div class="row"><div>AZ <span class="big" id="az">--</span></div><div>EL <span class="big" id="el">--</span></div><div class="dim" id="range"></div></div>
+  <div class="row" style="margin-top:8px"><span class="dim" id="next"></span><button id="compass">เปิดเข็มทิศ</button></div>
+ </div>
+ <div class="card">
+  <div class="dim">รับ (ตั้งที่วิทยุ) <span id="rxMode"></span></div><div class="big rx" id="rx">--</div>
+  <div class="dim">ส่ง (ตั้งที่วิทยุ) <span id="txMode"></span></div><div class="big tx" id="tx">--</div>
+  <div class="dim" id="note"></div>
+  <div id="linear" class="row" style="margin-top:8px"></div>
+ </div>
+ <button id="logThis" style="width:100%">บันทึก QSO ดาวดวงนี้</button>
+</section>
+
+<section id="log">
+ <div class="card">
+  <label for="qCall">นามเรียกขานคู่สถานี</label><input id="qCall" autocapitalize="characters" autocorrect="off" spellcheck="false">
+  <div class="row"><div style="flex:1"><label for="qSat">ดาวเทียม</label><select id="qSat"></select></div><div style="flex:1"><label for="qGrid">Grid คู่สถานี</label><input id="qGrid" autocapitalize="characters" autocorrect="off"></div></div>
+  <div class="row"><div style="flex:1"><label for="qS">RST ส่ง</label><input id="qS" inputmode="numeric"></div><div style="flex:1"><label for="qR">RST รับ</label><input id="qR" inputmode="numeric"></div></div>
+  <button id="qSave" class="on" style="width:100%;margin-top:10px">บันทึก</button>
+ </div>
+ <button id="adif" style="width:100%;margin-bottom:10px">ส่งออก ADIF</button>
+ <div id="qList"></div>
+</section>
+
+<section id="set">
+ <div class="card">
+  <label for="sCall">นามเรียกขาน</label><input id="sCall" autocapitalize="characters" autocorrect="off">
+  <label for="sGrid">Grid locator</label><input id="sGrid" autocapitalize="characters" autocorrect="off">
+  <button id="gps" style="width:100%;margin-top:8px">ใช้พิกัด GPS ของ iPhone</button><div class="dim" id="pos"></div>
+  <label for="sMin">แสดงดาวผ่านที่มุมเงยสูงสุดตั้งแต่ (องศา)</label><input id="sMin" inputmode="numeric">
+  <button id="sSave" class="on" style="width:100%;margin-top:10px">บันทึกการตั้งค่า</button>
+ </div>
+ <div class="card">
+  <button id="tleGet" style="width:100%">อัปเดต TLE จาก CelesTrak</button>
+  <label for="tleText">หรือวาง TLE เอง (ชื่อ + 2 บรรทัด)</label><textarea id="tleText" rows="4"></textarea>
+  <button id="tlePaste" style="width:100%;margin-top:6px">ใช้ TLE ที่วาง</button>
+ </div>
+</section>
+
+<nav><button data-t="passes">ดาวผ่าน</button><button data-t="track">ติดตาม</button><button data-t="log">Log</button><button data-t="set">ตั้งค่า</button></nav>
+<script src="satellite.min.js"></script><script src="app.js"></script></body></html>
