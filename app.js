@@ -7,13 +7,15 @@ const SATS=[
  {n:'AO-123',id:61781,fm:true,down:435.400,up:145.850,note:'TONE 67.0'},
  {n:'PO-101',id:43678,fm:true,down:145.900,up:437.500,note:'TONE 141.3 · เปิดตามตาราง'},
  {n:'RS-44',id:44909,fm:false,dl:435.610,dh:435.670,ul:145.935,uh:145.995,note:'Linear กลับแถบ · บีคอน CW 435.605'},
- {n:'FO-29',id:24278,fm:false,dl:435.800,dh:435.900,ul:145.900,uh:146.000,note:'Linear กลับแถบ · เปิดตามตาราง'}
+ {n:'FO-29',id:24278,fm:false,dl:435.800,dh:435.900,ul:145.900,uh:146.000,note:'Linear กลับแถบ · เปิดตามตาราง'},
+ {n:'AO-7',id:7530,fm:false,dl:145.925,dh:145.975,ul:432.125,uh:432.175,note:'Mode B · ใช้ได้เฉพาะตอนโดนแดด สลับโหมดเป็นระยะ'},
+ {n:'AO-73',id:39444,fm:false,dl:145.950,dh:145.970,ul:435.130,uh:435.150,note:'Linear กลับแถบ · บีคอน telemetry 145.935'}
 ];
 const $=id=>document.getElementById(id), C=299792.458, R=Math.PI/180;
 const load=(k,d)=>{try{const v=localStorage.getItem('sp_'+k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem('sp_'+k,JSON.stringify(v));return true}catch(e){return false}};
 let cfg=load('cfg',{call:'E25YNH',grid:'OK02LT',min:10,gps:null}), tle=load('tle',{t:0,s:{}}), qsos=load('qso',[]);
-let cur=0, passes=[], dial=0, heading=null, pathCache=null;
+let hidden=load('hidden',[]), lock=null, wantAwake=false, cur=0, passes=[], dial=0, heading=null, pathCache=null;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const say=m=>$('status').textContent=m;
 
@@ -51,7 +53,7 @@ const wait=ms=>{const m=Math.max(0,Math.round(ms/60000));return m<60?m+' นา�
 
 function calc(){
  const now=Date.now();
- passes=SATS.flatMap(s=>findPasses(s,now,48)).sort((a,b)=>a.aos-b.aos);
+ passes=SATS.filter(s=>!hidden.includes(s.id)).flatMap(s=>findPasses(s,now,48)).sort((a,b)=>a.aos-b.aos);
  renderPasses(); pathCache=null;
 }
 function renderPasses(){
@@ -82,6 +84,7 @@ function freqs(s,sr,d){
 const mhz=f=>f.toFixed(4)+' MHz';
 function tick(){
  const now=new Date(); $('clock').textContent=now.toISOString().slice(11,19)+' UTC';
+ if($('map').classList.contains('show'))drawMap(now);
  if(!$('track').classList.contains('show'))return;
  const s=SATS[cur], sr=rec(s), l=sr&&look(sr,now);
  let p=passes.find(p=>p.s===s&&p.los>+now);
@@ -99,9 +102,48 @@ function tick(){
  $('sky').innerHTML=g;
  const f=freqs(s,sr,now); $('rx').textContent=mhz(f.rx); $('tx').textContent=mhz(f.tx);
 }
+function geo(sr,d){
+ const p=satellite.propagate(sr,d); if(!p.position)return null;
+ const g=satellite.eciToGeodetic(p.position,satellite.gstime(d));
+ return{lat:g.latitude/R,lon:satellite.degreesLong(g.longitude),alt:g.height};
+}
+const mx=(lat,lon)=>[(((lon+180)%360)+360)%360,90-lat];
+function line(pts,color,w){let d='',last=null;for(const q of pts){const[x,y]=mx(q[0],q[1]);d+=(last===null||Math.abs(x-last)>180?'M':'L')+x.toFixed(1)+' '+y.toFixed(1);last=x}
+ return`<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}"/>`}
+let mapAt=0;
+function drawMap(now){
+ if(+now-mapAt<5000)return; mapAt=+now;
+ const s=SATS[cur], sr=rec(s), p=sr&&geo(sr,now);
+ let g=`<rect width="360" height="180" fill="#0b2033"/><path d="${LAND}" fill="#31506b"/>`;
+ if(p){
+  const trail=[];for(let m=0;m<=100;m++){const q=geo(sr,new Date(+now+m*60000));if(q)trail.push([q.lat,q.lon])}
+  g+=line(trail,'#ffb547',1);
+  const rad=Math.acos(6371/(6371+p.alt)), la=p.lat*R, ring=[];
+  for(let b=0;b<=360;b+=4){const t=b*R, y=Math.asin(Math.sin(la)*Math.cos(rad)+Math.cos(la)*Math.sin(rad)*Math.cos(t));
+   const x=p.lon+Math.atan2(Math.sin(t)*Math.sin(rad)*Math.cos(la),Math.cos(rad)-Math.sin(la)*Math.sin(y))/R;ring.push([y/R,x])}
+  g+=line(ring,'#fff',.7);
+  const[x,y]=mx(p.lat,p.lon);g+=`<circle cx="${x}" cy="${y}" r="2.5" fill="#ffb547" stroke="#fff" stroke-width=".7"/>`;
+  $('mapInfo').textContent=`${s.n} · ${p.lat.toFixed(1)}°, ${p.lon.toFixed(1)}° · สูง ${Math.round(p.alt)} km`;
+ }else $('mapInfo').textContent='ไม่มี TLE ของ '+s.n;
+ const me=site(), [x,y]=mx(me.lat,me.lon); g+=`<circle cx="${x}" cy="${y}" r="2" fill="#5fd0ff"/>`;
+ $('world').innerHTML=g;
+}
+function renderPick(){
+ $('pick').innerHTML=SATS.map((s,i)=>`<button data-p="${i}" class="${hidden.includes(s.id)?'':'on'}">${s.n}</button>`).join('');
+ document.querySelectorAll('.chips').forEach(c=>c.querySelectorAll('button').forEach((b,i)=>b.hidden=hidden.includes(SATS[i].id)));
+}
+function dist(grid){
+ const a=site(), b=gridPos(grid); if(!b)return'';
+ const p1=a.lat*R,p2=b.lat*R,dl=(b.lon-a.lon)*R;
+ const km=6371*Math.acos(Math.min(1,Math.sin(p1)*Math.sin(p2)+Math.cos(p1)*Math.cos(p2)*Math.cos(dl)));
+ const az=(Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))/R+360)%360;
+ return`${Math.round(km)} km ทิศ ${Math.round(az)}°`;
+}
+async function keep(){try{lock=await navigator.wakeLock.request('screen');lock.onrelease=()=>{lock=null}}catch(e){wantAwake=false;say('เครื่องนี้เปิดจอค้างไม่ได้')}$('awake').classList.toggle('on',wantAwake)}
 function select(i){
+ mapAt=0;
  cur=i;dial=0;pathCache=null;const s=SATS[i];
- $('chips').querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',i===j));
+ document.querySelectorAll('.chips').forEach(c=>c.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',i===j)));
  $('rxMode').textContent=s.fm?'FM':'USB'; $('txMode').textContent=s.fm?'FM':'LSB'; $('note').textContent=s.note;
  $('linear').innerHTML=s.fm?'':'<button data-d="-1">−1 kHz</button><button data-d="0">กลางแถบ</button><button data-d="1">+1 kHz</button>';
  $('qSat').value=s.n; tick();
@@ -109,11 +151,14 @@ function select(i){
 function tab(t){
  document.querySelectorAll('section').forEach(s=>s.classList.toggle('show',s.id===t));
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- if(t==='log')rst(); tick(); window.scrollTo(0,0);
+ if(t==='log'){rst();renderLog()}mapAt=0; tick(); window.scrollTo(0,0);
 }
 function rst(){$('qS').value=$('qS').value||'59';$('qR').value=$('qR').value||'59'}
 function renderLog(){
- $('qList').innerHTML=qsos.map((q,i)=>`<div class="card row"><div><b>${esc(q.call)}</b> ${esc(q.grid)}<div class="dim">${q.utc.slice(0,16).replace('T',' ')} UTC · ${esc(q.sat)} · ${esc(q.s)}/${esc(q.r)}</div></div><button data-del="${i}">ลบ</button></div>`).join('')||'<div class="dim">ยังไม่มี QSO</div>';
+ const find=$('qFind').value.trim().toUpperCase();
+ const grids=new Set(qsos.filter(q=>q.grid).map(q=>q.grid.slice(0,4))), calls=new Set(qsos.map(q=>q.call));
+ $('stats').textContent=`${qsos.length} QSO · ${calls.size} สถานี · ${grids.size} grid`;
+ $('qList').innerHTML=qsos.map((q,i)=>[q,i]).filter(([q])=>!find||(q.call+' '+q.grid+' '+q.sat).includes(find)).map(([q,i])=>`<div class="card row"><div><b>${esc(q.call)}</b> ${esc(q.grid)} <span class="dim">${dist(q.grid)}</span><div class="dim">${q.utc.slice(0,16).replace('T',' ')} UTC · ${esc(q.sat)} · ${esc(q.s)}/${esc(q.r)}</div></div><button data-del="${i}">ลบ</button></div>`).join('')||'<div class="dim">ไม่พบ QSO</div>';
 }
 const band=f=>f>400?'70cm':'2m';
 function adif(){
@@ -135,7 +180,7 @@ async function getTle(){
  if(n){tle.t=Date.now();save('tle',tle);say('อัปเดต TLE แล้ว '+n+' ดวง');calc();tick()}else say('โหลด TLE ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
 }
 
-SATS.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.n;b.onclick=()=>select(i);$('chips').append(b);$('qSat').add(new Option(s.n,s.n))});
+SATS.forEach((s,i)=>{['chips','mapChips'].forEach(id=>{const b=document.createElement('button');b.textContent=s.n;b.onclick=()=>{select(i);tick()};$(id).append(b)});$('qSat').add(new Option(s.n,s.n))});
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)};
 $('passList').onclick=e=>{const d=e.target.dataset;if(d.go!==undefined){select(+d.go);tab('track')}if(d.ics!==undefined)ics(passes[+d.ics])};
 $('linear').onclick=e=>{const d=e.target.dataset.d;if(d===undefined)return;const s=SATS[cur],h=(s.dh-s.dl)/2;dial=d==='0'?0:Math.max(-h,Math.min(h,dial+ +d/1000));tick()};
@@ -165,7 +210,14 @@ $('compass').onclick=async()=>{
  addEventListener('deviceorientation',e=>{if(e.webkitCompassHeading!=null)heading=e.webkitCompassHeading});
  say('เส้นฟ้า = ทิศที่หัว iPhone ชี้');
 };
-fillSet();renderLog();select(0);tab('passes');calc();
+$('qFind').oninput=renderLog;
+$('pick').onclick=e=>{const i=e.target.dataset.p;if(i===undefined)return;const id=SATS[i].id;
+ hidden=hidden.includes(id)?hidden.filter(x=>x!==id):[...hidden,id];
+ if(hidden.length===SATS.length){hidden=hidden.filter(x=>x!==id);say('ต้องเลือกอย่างน้อย 1 ดวง')}
+ save('hidden',hidden);if(hidden.includes(SATS[cur].id))select(SATS.findIndex(s=>!hidden.includes(s.id)));renderPick();calc()};
+$('awake').onclick=()=>{wantAwake=!wantAwake;if(wantAwake)keep();else{if(lock)lock.release();$('awake').classList.remove('on')}};
+document.addEventListener('visibilitychange',()=>{if(wantAwake&&!document.hidden)keep()});
+fillSet();renderPick();renderLog();select(Math.max(0,SATS.findIndex(s=>!hidden.includes(s.id))));tab('passes');calc();
 if(Date.now()-tle.t>43200000)getTle();
 setInterval(tick,1000);setInterval(renderPasses,30000);setInterval(calc,3600000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

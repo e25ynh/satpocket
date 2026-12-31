@@ -43,7 +43,15 @@ section{display:none}section.show{display:block}
   <div class="dim" id="note"></div>
   <div id="linear" class="row" style="margin-top:8px"></div>
  </div>
+ <button id="awake" style="width:100%;margin-bottom:8px">เปิดจอค้าง</button>
  <button id="logThis" style="width:100%">บันทึก QSO ดาวดวงนี้</button>
+</section>
+
+<section id="map">
+ <div class="chips" id="mapChips"></div>
+ <div class="card"><svg id="world" viewBox="0 0 360 180" style="max-width:none" role="img" aria-label="แผนที่เส้นทางดาว"></svg>
+  <div id="mapInfo" style="margin-top:8px"></div>
+  <div class="dim">เส้นส้ม = เส้นทาง 100 นาทีข้างหน้า · วงขาว = พื้นที่ที่ดาวมองเห็น · จุดฟ้า = คุณ</div></div>
 </section>
 
 <section id="log">
@@ -54,6 +62,8 @@ section{display:none}section.show{display:block}
   <button id="qSave" class="on" style="width:100%;margin-top:10px">บันทึก</button>
  </div>
  <button id="adif" style="width:100%;margin-bottom:10px">ส่งออก ADIF</button>
+ <div class="card dim" id="stats"></div>
+ <input id="qFind" placeholder="ค้นหานามเรียกขาน grid หรือดาว" aria-label="ค้นหา Log" style="margin-bottom:10px">
  <div id="qList"></div>
 </section>
 
@@ -65,6 +75,7 @@ section{display:none}section.show{display:block}
   <label for="sMin">แสดงดาวผ่านที่มุมเงยสูงสุดตั้งแต่ (องศา)</label><input id="sMin" inputmode="numeric">
   <button id="sSave" class="on" style="width:100%;margin-top:10px">บันทึกการตั้งค่า</button>
  </div>
+ <div class="card"><div class="dim">ดาวที่ต้องการแสดง</div><div id="pick" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div></div>
  <div class="card">
   <button id="tleGet" style="width:100%">อัปเดต TLE จาก CelesTrak</button>
   <label for="tleText">หรือวาง TLE เอง (ชื่อ + 2 บรรทัด)</label><textarea id="tleText" rows="4"></textarea>
@@ -72,5 +83,5 @@ section{display:none}section.show{display:block}
  </div>
 </section>
 
-<nav><button data-t="passes">ดาวผ่าน</button><button data-t="track">ติดตาม</button><button data-t="log">Log</button><button data-t="set">ตั้งค่า</button></nav>
-<script src="satellite.min.js"></script><script src="app.js"></script></body></html>
+<nav><button data-t="passes">ดาวผ่าน</button><button data-t="track">ติดตาม</button><button data-t="map">แผนที่</button><button data-t="log">Log</button><button data-t="set">ตั้งค่า</button></nav>
+<script src="satellite.min.js"></script><script src="land.js"></script><script src="app.js"></script></body></html>
